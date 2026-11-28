@@ -1191,3 +1191,333 @@ for (const example of italicRegressionExamples) {
 }
 
 
+// 30. Investigate lowercase continuations
+// after italic boundary correction
+
+const italicLowercaseCandidates = closingCandidates.filter(
+  candidate =>
+    classifyClosingContext(candidate.current) ===
+    'Lowercase continuation'
+);
+
+console.log('\nItalic lowercase continuations:');
+
+console.log(
+  'Total candidates:',
+  italicLowercaseCandidates.length
+);
+
+for (const candidate of italicLowercaseCandidates) {
+  const paragraph = italicCorrectedParagraphs.find(
+    paragraph =>
+      paragraph.part === candidate.part &&
+      paragraph.chapter === candidate.chapter &&
+      paragraph.paragraph === candidate.paragraph
+  );
+
+  const currentSpanIndex = paragraph.spansItalic.findIndex(
+    span => span.start > candidate.underscoreOffset
+  );
+
+  if (currentSpanIndex < 1) {
+    console.log('Unable to locate corrected boundary:', candidate);
+    continue;
+  }
+
+  const previousSpan =
+    paragraph.spansItalic[currentSpanIndex - 1];
+
+  const currentSpan =
+    paragraph.spansItalic[currentSpanIndex];
+
+  const previousText =
+    getSpanText(paragraph.text, previousSpan);
+
+  const currentText =
+    getSpanText(paragraph.text, currentSpan);
+
+  console.log(
+    `\nPart ${candidate.part}, ` +
+    `Chapter ${candidate.chapter}, ` +
+    `Paragraph ${candidate.paragraph}`
+  );
+
+  console.log(
+    previousText.trimEnd() +
+    ' | ' +
+    currentText.trimStart()
+  );
+}
+
+
+// 31. Merge formatting-aware lowercase continuations
+
+function mergeItalicLowercaseContinuations(text, spans) {
+  const correctedSpans = [];
+
+  for (const span of spans) {
+    const previousSpan =
+      correctedSpans[correctedSpans.length - 1];
+
+    const currentText =
+      getSpanText(text, span).trim();
+
+    const previousText = previousSpan
+      ? getSpanText(text, previousSpan).trim()
+      : '';
+
+    // Identify punctuation with a trailing italic delimiter
+    const endsWithItalicPunctuation =
+      /[.!?…](?:_[”"]?|[”"]_)$/u.test(previousText);
+
+    // Remove the formatting marker for analysis only
+    const analyticalText =
+      previousText.replace(/_(?=[”"]?$)/u, '');
+
+    const followsPunctuation =
+      /[.!?…][”"]?$/.test(analyticalText);
+
+    const startsWithLowercase =
+      /^\p{Ll}/u.test(currentText);
+
+    if (
+      previousSpan &&
+      endsWithItalicPunctuation &&
+      followsPunctuation &&
+      startsWithLowercase
+    ) {
+      correctedSpans[correctedSpans.length - 1] = {
+        start: previousSpan.start,
+        end: span.end
+      };
+    } else {
+      correctedSpans.push({ ...span });
+    }
+  }
+
+  return correctedSpans;
+}
+
+
+// 32. Evaluate formatting-aware grammatical correction
+
+const formattingAwareParagraphs =
+  italicCorrectedParagraphs.map(paragraph => ({
+    ...paragraph,
+    spansFormattingAware:
+      mergeItalicLowercaseContinuations(
+        paragraph.text,
+        paragraph.spansItalic
+      )
+  }));
+
+const totalSpansFormattingAware =
+  formattingAwareParagraphs.reduce(
+    (total, paragraph) =>
+      total + paragraph.spansFormattingAware.length,
+    0
+  );
+
+const affectedFormattingAwareParagraphs =
+  formattingAwareParagraphs.filter(
+    paragraph =>
+      paragraph.spansItalic.length !==
+      paragraph.spansFormattingAware.length
+  );
+
+const formattingReconstructionErrors =
+  formattingAwareParagraphs.filter(paragraph =>
+    paragraph.spansFormattingAware
+      .map(span => getSpanText(paragraph.text, span))
+      .join('') !== paragraph.text
+  );
+
+const formattingStructuralErrors =
+  formattingAwareParagraphs.filter(paragraph =>
+    !validateSpans(
+      paragraph.text,
+      paragraph.spansFormattingAware
+    )
+  );
+
+console.log('\nFormatting-aware correction results:');
+
+console.table([
+  {
+    method: 'Italic corrected',
+    segments: totalSpansItalic
+  },
+  {
+    method: 'Formatting aware',
+    segments: totalSpansFormattingAware
+  }
+]);
+
+console.log(
+  'Boundaries eliminated:',
+  totalSpansItalic - totalSpansFormattingAware
+);
+
+console.log(
+  'Paragraphs affected:',
+  affectedFormattingAwareParagraphs.length
+);
+
+console.log(
+  'Reconstruction errors:',
+  formattingReconstructionErrors.length
+);
+
+console.log(
+  'Structural errors:',
+  formattingStructuralErrors.length
+);
+
+
+// 33. Validate formatting-aware boundary corrections
+
+const expectedFormattingRemovals = new Set();
+
+for (const candidate of italicLowercaseCandidates) {
+  const paragraph = italicCorrectedParagraphs.find(
+    paragraph =>
+      paragraph.part === candidate.part &&
+      paragraph.chapter === candidate.chapter &&
+      paragraph.paragraph === candidate.paragraph
+  );
+
+  const correctedSpan = paragraph.spansItalic.find(
+    span => span.start > candidate.underscoreOffset
+  );
+
+  if (!correctedSpan) {
+    throw new Error('Expected corrected boundary not found.');
+  }
+
+  const address =
+    `${paragraph.part}:` +
+    `${paragraph.chapter}:` +
+    `${paragraph.paragraph}:` +
+    `${correctedSpan.start}`;
+
+  expectedFormattingRemovals.add(address);
+}
+
+const actualFormattingRemovals = new Set();
+
+for (const paragraph of formattingAwareParagraphs) {
+  const retainedBoundaries = new Set(
+    paragraph.spansFormattingAware.map(span => span.end)
+  );
+
+  for (const span of paragraph.spansItalic) {
+    if (!retainedBoundaries.has(span.end)) {
+      const address =
+        `${paragraph.part}:` +
+        `${paragraph.chapter}:` +
+        `${paragraph.paragraph}:` +
+        `${span.end}`;
+
+      actualFormattingRemovals.add(address);
+    }
+  }
+}
+
+const missingFormattingRemovals =
+  [...expectedFormattingRemovals].filter(
+    address => !actualFormattingRemovals.has(address)
+  );
+
+const unexpectedFormattingRemovals =
+  [...actualFormattingRemovals].filter(
+    address => !expectedFormattingRemovals.has(address)
+  );
+
+console.log('\nFormatting-aware regression validation:');
+
+console.table([
+  {
+    measurement: 'Expected removals',
+    count: expectedFormattingRemovals.size
+  },
+  {
+    measurement: 'Actual removals',
+    count: actualFormattingRemovals.size
+  },
+  {
+    measurement: 'Missing removals',
+    count: missingFormattingRemovals.length
+  },
+  {
+    measurement: 'Unexpected removals',
+    count: unexpectedFormattingRemovals.length
+  }
+]);
+
+console.log('Missing:', missingFormattingRemovals);
+console.log('Unexpected:', unexpectedFormattingRemovals);
+
+
+// 34. Investigate unusual italic continuations
+
+const unusualItalicCandidates = closingCandidates.filter(
+  candidate => {
+    const context = classifyClosingContext(
+      candidate.current
+    );
+
+    return (
+      context === 'Dash continuation' ||
+      context === 'Other continuation'
+    );
+  }
+);
+
+console.log('\nUnusual italic continuations:');
+
+console.log(
+  'Total candidates:',
+  unusualItalicCandidates.length
+);
+
+for (const candidate of unusualItalicCandidates) {
+  const paragraph = formattingAwareParagraphs.find(
+    paragraph =>
+      paragraph.part === candidate.part &&
+      paragraph.chapter === candidate.chapter &&
+      paragraph.paragraph === candidate.paragraph
+  );
+
+  const currentSpanIndex =
+    paragraph.spansFormattingAware.findIndex(
+      span => span.start > candidate.underscoreOffset
+    );
+
+  if (currentSpanIndex < 1) {
+    console.log('Unable to locate boundary:', candidate);
+    continue;
+  }
+
+  const previousSpan =
+    paragraph.spansFormattingAware[currentSpanIndex - 1];
+
+  const currentSpan =
+    paragraph.spansFormattingAware[currentSpanIndex];
+
+  console.log(
+    `\nPart ${candidate.part}, ` +
+    `Chapter ${candidate.chapter}, ` +
+    `Paragraph ${candidate.paragraph}`
+  );
+
+  console.log(
+    'Classification:',
+    classifyClosingContext(candidate.current)
+  );
+
+  console.log(
+    getSpanText(paragraph.text, previousSpan).trimEnd() +
+    ' | ' +
+    getSpanText(paragraph.text, currentSpan).trimStart()
+  );
+}
