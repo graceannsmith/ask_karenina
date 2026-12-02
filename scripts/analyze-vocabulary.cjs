@@ -589,3 +589,61 @@ console.table(
     enrichment: profile.enrichment.toFixed(2)
   }))
 );
+
+
+// 21. Export lexical profiles
+
+const path = require('node:path');
+
+const lexicalOutputPath = path.join(
+  __dirname,
+  '../data/generated/lexical-profiles.json'
+);
+
+const lexicalExport = [
+  ...capitalizationProfiles.values()
+].map(profile => {
+  const position =
+    positionalProfiles.get(profile.word);
+
+  return {
+    word: profile.word,
+    total: profile.total,
+    capitalized: profile.capitalized,
+    lowercase: profile.lowercase,
+    forms: profile.forms,
+
+    capitalizationRate:
+      profile.capitalized / profile.total,
+
+    dictionaryMatch:
+      lowercaseDictionary.has(profile.word),
+
+    paragraphInitial:
+      position.paragraphInitial,
+
+    paragraphNonInitial:
+      position.paragraphNonInitial,
+
+    initialCapitalized:
+      position.initialCapitalized,
+
+    nonInitialCapitalized:
+      position.nonInitialCapitalized,
+
+    paragraphInitialEnrichment:
+      (position.paragraphInitial / profile.total) /
+      baselineInitialRate
+  };
+});
+
+fs.writeFileSync(
+  lexicalOutputPath,
+  JSON.stringify(lexicalExport, null, 2),
+  'utf8'
+);
+
+console.log('\nLexical profile export:');
+
+console.log('Exported profiles:', lexicalExport.length);
+console.log('Output file:', lexicalOutputPath);

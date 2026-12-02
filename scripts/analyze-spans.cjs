@@ -1521,3 +1521,45 @@ for (const candidate of unusualItalicCandidates) {
     getSpanText(paragraph.text, currentSpan).trimStart()
   );
 }
+
+
+// 35. Export formatting-aware sentence spans
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const spanOutputPath = path.join(
+  __dirname,
+  '../data/generated/sentence-spans.json'
+);
+
+const spanExport = formattingAwareParagraphs.map(
+  paragraph => ({
+    part: paragraph.part,
+    chapter: paragraph.chapter,
+    paragraph: paragraph.paragraph,
+    text: paragraph.text,
+    spans: paragraph.spansFormattingAware
+  })
+);
+
+fs.writeFileSync(
+  spanOutputPath,
+  JSON.stringify(spanExport, null, 2),
+  'utf8'
+);
+
+console.log('\nSentence span export:');
+
+console.log('Exported paragraphs:', spanExport.length);
+
+console.log(
+  'Exported spans:',
+  spanExport.reduce(
+    (total, paragraph) =>
+      total + paragraph.spans.length,
+    0
+  )
+);
+
+console.log('Output file:', spanOutputPath);
