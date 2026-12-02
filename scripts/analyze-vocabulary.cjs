@@ -637,6 +637,11 @@ const lexicalExport = [
   };
 });
 
+fs.mkdirSync(
+  path.dirname(lexicalOutputPath),
+  { recursive: true }
+);
+
 fs.writeFileSync(
   lexicalOutputPath,
   JSON.stringify(lexicalExport, null, 2),

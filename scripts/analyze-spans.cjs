@@ -1543,6 +1543,11 @@ const spanExport = formattingAwareParagraphs.map(
   })
 );
 
+fs.mkdirSync(
+  path.dirname(spanOutputPath),
+  { recursive: true }
+);
+
 fs.writeFileSync(
   spanOutputPath,
   JSON.stringify(spanExport, null, 2),
