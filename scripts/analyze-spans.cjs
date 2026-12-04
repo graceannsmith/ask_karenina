@@ -1,11 +1,24 @@
 
 const parts = require('./prepare-book.cjs');
+const {
+  validateSpans
+} = require('../lib/validation.cjs');
+
+const {
+  segmentWithSpans,
+  getSpanText,
+  mergeLowercaseContinuations,
+  segmentWithSpanV1Refactored,
+  segmentWithSpanV2,
+  segmentWithSpanV3,
+  correctItalicBoundaries,
+  mergeItalicLowercaseContinuations,
+  segmentParagraph
+} = require('../lib/segmentation.cjs');
 
 // 1. Create our sentence segmenter
 
-const segmenter = new Intl.Segmenter('en', {
-  granularity: 'sentence'
-});
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 2. Create a flat collection of paragraphs
 
@@ -22,21 +35,11 @@ const allParagraphs = parts.flatMap(part =>
 
 // 3. Represent sentences as character spans
 
-function segmentWithSpans(text) {
-  return Array.from(
-    segmenter.segment(text),
-    item => ({
-      start: item.index,
-      end: item.index + item.segment.length
-    })
-  );
-}
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 4. Retrieve the text associated with a span
 
-function getSpanText(text, span) {
-  return text.slice(span.start, span.end);
-}
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 5. Segment the entire corpus
 
@@ -230,63 +233,11 @@ if (firstV1Example) {
 
 // 13. Create a reusable span correction function
 
-function mergeLowercaseContinuations(
-  text,
-  punctuationPattern
-) {
-  const spans = segmentWithSpans(text);
-  const correctedSpans = [];
-
-  for (const span of spans) {
-    const previousSpan =
-      correctedSpans[correctedSpans.length - 1];
-
-    const currentText =
-      getSpanText(text, span).trim();
-
-    const previousText = previousSpan
-      ? getSpanText(text, previousSpan).trim()
-      : '';
-
-    const followsPunctuation =
-      punctuationPattern.test(previousText);
-
-    const startsWithLowercase =
-      /^\p{Ll}/u.test(currentText);
-
-    if (
-      previousSpan &&
-      followsPunctuation &&
-      startsWithLowercase
-    ) {
-      correctedSpans[correctedSpans.length - 1] = {
-        start: previousSpan.start,
-        end: span.end
-      };
-    } else {
-      correctedSpans.push({ ...span });
-    }
-  }
-
-  return correctedSpans;
-}
-
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 14. Define segmentation variants using shared logic
 
-function segmentWithSpanV1Refactored(text) {
-  return mergeLowercaseContinuations(
-    text,
-    /[.!?…][”"]$/
-  );
-}
-
-function segmentWithSpanV2(text) {
-  return mergeLowercaseContinuations(
-    text,
-    /[.!?…][”"]?$/
-  );
-}
+// Implementation imported from ../lib/segmentation.cjs.
 
 
 // 15. Validate refactored Hybrid V1
@@ -374,54 +325,7 @@ console.log(
 
 // 17. Define span-based Hybrid V3
 
-const nameAbbreviations = new Set([
-  'St.',
-  'Mlle.',
-  'M.',
-  'Mr.'
-]);
-
-function segmentWithSpanV3(text) {
-  const spans = segmentWithSpanV2(text);
-  const correctedSpans = [];
-
-  for (const span of spans) {
-    const previousSpan =
-      correctedSpans[correctedSpans.length - 1];
-
-    const currentText =
-      getSpanText(text, span).trim();
-
-    const previousText = previousSpan
-      ? getSpanText(text, previousSpan).trim()
-      : '';
-
-    const match =
-      previousText.match(/\b(\p{L}{1,5})\.$/u);
-
-    const endsWithNameAbbreviation =
-      match && nameAbbreviations.has(match[1] + '.');
-
-    const startsWithUppercase =
-      /^\p{Lu}/u.test(currentText);
-
-    if (
-      previousSpan &&
-      endsWithNameAbbreviation &&
-      startsWithUppercase
-    ) {
-      correctedSpans[correctedSpans.length - 1] = {
-        start: previousSpan.start,
-        end: span.end
-      };
-    } else {
-      correctedSpans.push({ ...span });
-    }
-  }
-
-  return correctedSpans;
-}
-
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 18. Evaluate span-based Hybrid V3
 
@@ -531,51 +435,10 @@ for (const paragraph of affectedV3Paragraphs) {
   }
 }
 
-
 // 20. Validate the structural integrity of spans
 
-function validateSpans(text, spans) {
-  if (spans.length === 0) {
-    return text.length === 0;
-  }
-
-  if (spans[0].start !== 0) {
-    return false;
-  }
-
-  if (spans[spans.length - 1].end !== text.length) {
-    return false;
-  }
-
-  for (let i = 0; i < spans.length; i++) {
-    const span = spans[i];
-
-    if (
-      !Number.isInteger(span.start) ||
-      !Number.isInteger(span.end)
-    ) {
-      return false;
-    }
-
-    if (
-      span.start < 0 ||
-      span.end > text.length ||
-      span.start >= span.end
-    ) {
-      return false;
-    }
-
-    if (
-      i > 0 &&
-      spans[i - 1].end !== span.start
-    ) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
+// Shared validateSpans() implementation imported
+// from ../lib/validation.cjs.
 
 // 21. Validate every segmentation method
 
@@ -848,62 +711,7 @@ for (const [context, examples] of closingContextExamples) {
 
 // 26. Correct misplaced closing italic delimiters
 
-function correctItalicBoundaries(text, spans) {
-  const correctedSpans = [];
-
-  for (const span of spans) {
-    const previousSpan =
-      correctedSpans[correctedSpans.length - 1];
-
-    const currentText = getSpanText(text, span);
-
-    if (
-      !previousSpan ||
-      !currentText.trimStart().startsWith('_')
-    ) {
-      correctedSpans.push({ ...span });
-      continue;
-    }
-
-    const underscoreOffset =
-      span.start + currentText.indexOf('_');
-
-    const precedingUnderscores =
-      (text.slice(0, underscoreOffset).match(/_/g) || [])
-        .length;
-
-    const isClosingDelimiter =
-      precedingUnderscores % 2 !== 0;
-
-    if (!isClosingDelimiter) {
-      correctedSpans.push({ ...span });
-      continue;
-    }
-
-    const closingPrefix =
-      currentText.match(/^\s*_[”"’»]*\s*/u);
-
-    const newBoundary =
-      span.start + closingPrefix[0].length;
-
-    // Extend the preceding span
-    correctedSpans[correctedSpans.length - 1] = {
-      start: previousSpan.start,
-      end: newBoundary
-    };
-
-    // Retain any remaining content
-    if (newBoundary < span.end) {
-      correctedSpans.push({
-        start: newBoundary,
-        end: span.end
-      });
-    }
-  }
-
-  return correctedSpans;
-}
-
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 27. Evaluate italic boundary correction
 
@@ -1252,52 +1060,7 @@ for (const candidate of italicLowercaseCandidates) {
 
 // 31. Merge formatting-aware lowercase continuations
 
-function mergeItalicLowercaseContinuations(text, spans) {
-  const correctedSpans = [];
-
-  for (const span of spans) {
-    const previousSpan =
-      correctedSpans[correctedSpans.length - 1];
-
-    const currentText =
-      getSpanText(text, span).trim();
-
-    const previousText = previousSpan
-      ? getSpanText(text, previousSpan).trim()
-      : '';
-
-    // Identify punctuation with a trailing italic delimiter
-    const endsWithItalicPunctuation =
-      /[.!?…](?:_[”"]?|[”"]_)$/u.test(previousText);
-
-    // Remove the formatting marker for analysis only
-    const analyticalText =
-      previousText.replace(/_(?=[”"]?$)/u, '');
-
-    const followsPunctuation =
-      /[.!?…][”"]?$/.test(analyticalText);
-
-    const startsWithLowercase =
-      /^\p{Ll}/u.test(currentText);
-
-    if (
-      previousSpan &&
-      endsWithItalicPunctuation &&
-      followsPunctuation &&
-      startsWithLowercase
-    ) {
-      correctedSpans[correctedSpans.length - 1] = {
-        start: previousSpan.start,
-        end: span.end
-      };
-    } else {
-      correctedSpans.push({ ...span });
-    }
-  }
-
-  return correctedSpans;
-}
-
+// Implementation imported from ../lib/segmentation.cjs.
 
 // 32. Evaluate formatting-aware grammatical correction
 
@@ -1533,15 +1296,41 @@ const spanOutputPath = path.join(
   '../data/generated/sentence-spans.json'
 );
 
-const spanExport = formattingAwareParagraphs.map(
+const spanExport = allParagraphs.map(
   paragraph => ({
     part: paragraph.part,
     chapter: paragraph.chapter,
     paragraph: paragraph.paragraph,
     text: paragraph.text,
-    spans: paragraph.spansFormattingAware
+    spans: segmentParagraph(paragraph.text)
   })
 );
+
+// Verify that the reusable segmentation pipeline
+// reproduces the historical analytical results.
+
+const { isDeepStrictEqual } = require('node:util');
+
+const segmentationRegressionErrors = spanExport.filter(
+  (paragraph, index) =>
+    !isDeepStrictEqual(
+      paragraph.spans,
+      formattingAwareParagraphs[index].spansFormattingAware
+    )
+);
+
+console.log('\nModular segmentation regression:');
+
+console.table({
+  paragraphsTested: spanExport.length,
+  mismatches: segmentationRegressionErrors.length
+});
+
+if (segmentationRegressionErrors.length > 0) {
+  throw new Error(
+    'Modular segmentation regression failed.'
+  );
+}
 
 fs.mkdirSync(
   path.dirname(spanOutputPath),

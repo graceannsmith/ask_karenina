@@ -1,5 +1,9 @@
 // 1. Import intermediate analysis datasets
 
+const {
+  paragraphKey
+} = require('../lib/corpus.cjs');
+
 const paragraphs = require(
   '../data/generated/sentence-spans.json'
 );
@@ -7,6 +11,10 @@ const paragraphs = require(
 const lexicalProfiles = require(
   '../data/generated/lexical-profiles.json'
 );
+
+const {
+  validateSpans
+} = require('../lib/validation.cjs');
 
 // 2. Construct a lexical lookup
 
@@ -480,14 +488,8 @@ function mergeReportingBoundaries(
 
 // 14. Apply primary reporting corrections
 
-function paragraphKey(paragraph) {
-
-  return [
-    paragraph.part,
-    paragraph.chapter,
-    paragraph.paragraph
-  ].join(':');
-}
+// Shared paragraphKey() implementation imported
+// from ../lib/corpus.cjs.
 
 const reportingRemovals = new Map();
 
@@ -653,49 +655,10 @@ console.table({
 
 // 17. Validate dialogue span structural integrity
 
-function validateSpans(text, spans) {
+// 17. Validate dialogue span structural integrity
 
-  if (spans.length === 0) {
-    return text.length === 0;
-  }
-
-  if (spans[0].start !== 0) {
-    return false;
-  }
-
-  if (spans[spans.length - 1].end !== text.length) {
-    return false;
-  }
-
-  for (let i = 0; i < spans.length; i++) {
-
-    const span = spans[i];
-
-    if (
-      !Number.isInteger(span.start) ||
-      !Number.isInteger(span.end)
-    ) {
-      return false;
-    }
-
-    if (
-      span.start < 0 ||
-      span.end > text.length ||
-      span.start >= span.end
-    ) {
-      return false;
-    }
-
-    if (
-      i > 0 &&
-      spans[i - 1].end !== span.start
-    ) {
-      return false;
-    }
-  }
-
-  return true;
-}
+// Shared validateSpans() implementation imported
+// from ../lib/validation.cjs.
 
 const dialogueStructuralErrors =
   dialogueCorrectedParagraphs.filter(

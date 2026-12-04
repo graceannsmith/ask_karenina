@@ -1,6 +1,15 @@
 
 // 1. Import dialogue-corrected sentence spans
 
+const {
+  intersectTextSpans,
+  classifySentenceQuotationRelationship
+} = require('../lib/intervals.cjs');
+
+const {
+  paragraphKey: quotationParagraphKey
+} = require('../lib/corpus.cjs');
+
 const paragraphs = require(
   '../data/generated/dialogue-spans.json'
 );
@@ -503,14 +512,8 @@ const paragraphIndexLookup = new Map(
   )
 );
 
-function quotationParagraphKey(profile) {
-
-  return [
-    profile.part,
-    profile.chapter,
-    profile.paragraph
-  ].join(':');
-}
+// Shared paragraphKey() implementation imported
+// locally as quotationParagraphKey().
 
 const contextualImbalanceGroups =
   imbalanceGroups.map((group, index) => {
@@ -4167,96 +4170,11 @@ console.table(
 
 // 44. Implement interval intersection
 
-function intersectTextSpans(a, b) {
+// Shared intersectTextSpans() implementation
+// imported from ../lib/intervals.cjs.
 
-  const start = Math.max(
-    a.start,
-    b.start
-  );
-
-  const end = Math.min(
-    a.end,
-    b.end
-  );
-
-  if (start >= end) {
-
-    return null;
-
-  }
-
-  return {
-
-    start,
-
-    end,
-
-    length: end - start
-
-  };
-}
-
-function classifySentenceQuotationRelationship(
-  sentence,
-  quotation
-) {
-
-  const intersection =
-    intersectTextSpans(
-      sentence,
-      quotation
-    );
-
-  if (!intersection) {
-
-    return 'outside';
-
-  }
-
-  if (
-
-    sentence.start === quotation.start &&
-
-    sentence.end === quotation.end
-
-  ) {
-
-    return 'coextensive';
-
-  }
-
-  if (
-
-    sentence.start >= quotation.start &&
-
-    sentence.end <= quotation.end
-
-  ) {
-
-    return 'sentence-contained';
-
-  }
-
-  if (
-
-    quotation.start >= sentence.start &&
-
-    quotation.end <= sentence.end
-
-  ) {
-
-    return 'quotation-contained';
-
-  }
-
-  if (quotation.start > sentence.start) {
-
-    return 'quotation-begins-inside';
-
-  }
-
-  return 'quotation-ends-inside';
-}
+// Shared classifySentenceQuotationRelationship()
+// implementation imported from ../lib/intervals.cjs.
 
 
 // 45. Test interval relationship functions
